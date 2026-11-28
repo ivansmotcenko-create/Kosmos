@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Между строк — тихий личный сайт</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --bg:#05060a;
+    --ink:#e9ecf5;
+    --muted:#8a93a8;
+    --line:rgba(255,255,255,.08);
+    --violet:#7c5cff;
+    --cyan:#22d3ee;
+    --pink:#ff5c8a;
+    --radius:20px;
+  }
+  html{scroll-behavior:smooth;scroll-padding-top:90px}
+  body{
+    margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Inter",Roboto,Helvetica,Arial,sans-serif;
+    font-size:17px;line-height:1.6;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  }
+  /* ---------- фон ---------- */
+  #stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+  .glow{
+    position:fixed;top:0;left:0;width:620px;height:620px;border-radius:50%;
+    background:radial-gradient(circle,rgba(124,92,255,.28),rgba(34,211,238,.10) 45%,transparent 65%);
+    filter:blur(50px);pointer-events:none;z-index:1;will-change:transform;mix-blend-mode:screen;
+  }
+  .vignette{
+    position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 40%,transparent 40%,rgba(0,0,0,.55) 100%);
+  }
+  main,footer{position:relative;z-index:2}
+
+  /* ---------- шапка ---------- */
+  .site-header{
+    position:fixed;top:0;left:0;right:0;z-index:20;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px clamp(18px,5vw,48px);
+    transition:background .3s,border-color .3s,padding .3s;
+    border-bottom:1px solid transparent;
+  }
+  .site-header.scrolled{
+    background:rgba(5,6,10,.72);backdrop-filter:blur(14px);
+    border-bottom-color:var(--line);padding-top:14px;padding-bottom:14px;
+  }
+  .logo{color:var(--ink);text-decoration:none;font-weight:600;font-size:.82rem;letter-spacing:.14em;text-transform:uppercase}
+  .logo span{color:var(--violet)}
+  .site-header nav{display:flex;gap:clamp(14px,3vw,30px)}
+  .site-header nav a{color:var(--muted);text-decoration:none;font-size:.86rem;letter-spacing:.04em;transition:color .2s}
+  .site-header nav a:hover{color:var(--ink)}
+  @media(max-width:560px){.site-header nav a:nth-child(2){display:none}}
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative;min-height:100svh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;
+    padding:120px clamp(18px,5vw,48px) 80px;isolation:isolate;
+  }
+  .aurora{
+    position:absolute;inset:-20% -10% auto;height:80%;z-index:-1;filter:blur(90px);opacity:.55;
+    background:
+      radial-gradient(closest-side at 30% 30%,rgba(124,92,255,.55),transparent),
+      radial-gradient(closest-side at 70% 40%,rgba(34,211,238,.35),transparent),
+      radial-gradient(closest-side at 50% 70%,rgba(255,92,138,.28),transparent);
+    animation:drift 18s ease-in-out infinite alternate;
+  }
+  @keyframes drift{from{transform:translate3d(-3%,-2%,0) scale(1)}to{transform:translate3d(3%,4%,0) scale(1.12)}}
+  .eyebrow{font-size:.74rem;letter-spacing:.32em;text-transform:uppercase;color:var(--muted);margin:0 0 18px}
+  .hero h1{
+    margin:0;font-size:clamp(2.6rem,9vw,6.2rem);line-height:.98;
+    letter-spacing:-.03em;font-weight:600;
+  }
+  .grad{
+    background:linear-gradient(100deg,var(--violet),var(--cyan) 45%,var(--pink));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lede{max-width:52ch;margin:26px auto 0;color:var(--muted);font-size:clamp(1rem,2vw,1.15rem)}
+  .hero-actions{display:flex;gap:14px;margin-top:38px;flex-wrap:wrap;justify-content:center}
+  .btn{
+    text-decoration:none;padding:14px 26px;border-radius:999px;font-size:.9rem;letter-spacing:.02em;
+    transition:transform .2s,box-shadow .3s,background .3s,border-color .3s,color .3s;
+  }
+  .btn.primary{
+    background:linear-gradient(100deg,var(--violet),var(--cyan));color:#05060a;font-weight:600;
+    box-shadow:0 10px 40px -12px rgba(124,92,255,.9);
+  }
+  .btn.primary:hover{transform:translateY(-2px);box-shadow:0 16px 50px -12px rgba(34,211,238,.8)}
+  .btn.ghost{border:1px solid var(--line);color:var(--ink)}
+  .btn.ghost:hover{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.04);transform:translateY(-2px)}
+  .scroll-hint{
+    position:absolute;bottom:34px;left:50%;transform:translateX(-50%);
+    width:1px;height:64px;background:linear-gradient(var(--line),transparent);overflow:hidden;
+  }
+  .scroll-hint span{
+    position:absolute;left:0;width:100%;height:30%;
+    background:linear-gradient(var(--cyan),transparent);animation:fall 2.4s ease-in-out infinite;
+  }
+  @keyframes fall{0%{top:-30%}70%,100%{top:100%}}
+
+  /* ---------- бегущая строка ---------- */
+  .ticker{
+    position:relative;z-index:2;overflow:hidden;padding:16px 0;
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.015);
+  }
+  .ticker-track{
+    display:flex;gap:48px;width:max-content;
+    animation:slide 30s linear infinite;
+    color:var(--muted);font-size:.78rem;letter-spacing:.32em;text-transform:uppercase;white-space:nowrap;
+  }
+  @keyframes slide{to{transform:translateX(-50%)}}
+
+  /* ---------- секции ---------- */
+  .block{max-width:1100px;margin:0 auto;padding:clamp(70px,10vw,130px) clamp(18px,5vw,48px)}
+  .block h2{
+    font-size:clamp(1.9rem,4.6vw,3.1rem);line-height:1.08;
+    letter-spacing:-.02em;margin:0 0 26px;font-weight:600;
+  }
+  .manifest p{color:#c2c9d8;font-size:clamp(1.02rem,1.6vw,1.22rem);max-width:66ch;margin:0 0 22px}
+  .manifest p:last-child{margin-bottom:0}
+  .manifest strong{color:var(--ink);font-weight:600}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:14px}
+  .card{
+    position:relative;padding:30px 26px 32px;border-radius:var(--radius);
+    border:1px solid var(--line);overflow:hidden;
+    background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.015));
+    backdrop-filter:blur(8px);
+    transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .35s,box-shadow .35s;
+  }
+  .card::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .35s;
+    background:radial-gradient(400px circle at var(--mx,50%) var(--my,0%),rgba(124,92,255,.18),transparent 60%);
+  }
+  .card:hover{transform:translateY(-6px);border-color:rgba(124,92,255,.45);box-shadow:0 26px 60px -30px rgba(124,92,255,.8)}
+  .card:hover::after{opacity:1}
+  .card .num{font-size:.74rem;letter-spacing:.28em;color:var(--violet);text-transform:uppercase}
+  .card h3{margin:16px 0 10px;font-size:1.22rem;letter-spacing:-.01em;font-weight:600}
+  .card p{margin:0;color:var(--muted);font-size:.95rem}
+
+  .contact{text-align:center}
+  .contact .mail{
+    display:inline-block;margin-top:8px;font-size:clamp(1.2rem,3.6vw,2.2rem);
+    letter-spacing:-.02em;color:var(--ink);text-decoration:none;
+    border-bottom:1px solid rgba(255,255,255,.18);padding-bottom:4px;
+    transition:border-color .3s,color .3s;
+  }
+  .contact .mail:hover{border-color:var(--cyan);color:var(--cyan)}
+
+  footer{
+    border-top:1px solid var(--line);padding:34px clamp(18px,5vw,48px);
+    display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;
+    color:var(--muted);font-size:.8rem;letter-spacing:.04em;
+  }
+
+  /* ---------- появление при скролле ---------- */
+  .reveal{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.8,.2,1),transform .8s cubic-bezier(.2,.8,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+
+  @media(prefers-reduced-motion:reduce){
+    .reveal{opacity:1;transform:none;transition:none}
+    .aurora,.ticker-track,.scroll-hint span{animation:none}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="glow" id="glow" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="site-header" id="header">
+  <a class="logo" href="#top">между<span>·</span>строк</a>
+  <nav>
+    <a href="#manifest">Манифест</a>
+    <a href="#principles">Принципы</a>
+    <a href="#contact">Контакт</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="aurora" aria-hidden="true"></div>
+    <p class="eyebrow">личная страница · 2025</p>
+    <h1>Тишина<br><span class="grad">между строк</span></h1>
+    <p class="lede">Я собираю медленные вещи: чистый код, тёплый свет и внимание к деталям.
+      Здесь нет трекеров, поп-апов и спешки — только то, что остаётся, если убрать лишнее.</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#manifest">Читать манифест</a>
+      <a class="btn ghost" href="#principles">Принципы</a>
+    </div>
+    <div class="scroll-hint" aria-hidden="true"><span></span></div>
+  </section>
+
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>тишина · свет · код · ритм · внимание · минимализм ·</span>
+      <span>тишина · свет · код · ритм · внимание · минимализм ·</span>
+      <span>тишина · свет · код · ритм · внимание · минимализм ·</span>
+      <span>тишина · свет · код · ритм · внимание · минимализм ·</span>
+    </div>
+  </div>
+
+  <section class="block manifest" id="manifest">
+    <p class="eyebrow reveal">манифест</p>
+    <h2 class="reveal">Хорошая вещь не кричит о себе</h2>
+    <p class="reveal">Сайт может быть <strong>тихим</strong>. Ему не нужны баннеры, звуки и десять шрифтов —
+      достаточно одного точного жеста и пустоты вокруг него.</p>
+    <p class="reveal">Пустота — это не «ничего». Это воздух, благодаря которому видно форму.
+      Так же и в коде: лучшая строка — та, которую удалось не написать.</p>
+    <p class="reveal">Я верю в медленное. В вещи, которые делаются руками, проверяются глазами
+      и остаются работать через пять лет без единого обновления.</p>
+  </section>
+
+  <section class="block" id="principles">
+    <p class="eyebrow reveal">принципы</p>
+    <h2 class="reveal">Три вещи, на которых всё держится</h2>
+    <div class="grid">
+      <article class="card reveal" tabindex="0">
+        <div class="num">01</div>
+        <h3>Простота</h3>
+        <p>Меньше сущностей — меньше поводов для ошибок. Если можно убрать — убираем.</p>
+      </article>
+      <article class="card reveal" tabindex="0">
+        <div class="num">02</div>
+        <h3>Внимание</h3>
+        <p>Каждый отступ, каждая задержка анимации — решение, а не случайность.</p>
+      </article>
+      <article class="card reveal" tabindex="0">
+        <div class="num">03</div>
+        <h3>Ритм</h3>
+        <p>Интерфейс дышит: пауза важна не меньше, чем движение.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="block contact" id="contact">
+    <p class="eyebrow reveal">контакт</p>
+    <h2 class="reveal">Напишите, если близко</h2>
+    <a class="mail reveal" href="mailto:hello@example.com">hello@example.com</a>
+  </section>
+
+</main>
+
+<footer>
+  <span>Сделано вручную. Без фреймворков и трекеров.</span>
+  <span>© 2025 · между строк</span>
+</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- звёздное поле ---------- */
+  const canvas = document.getElementById('stars');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, DPR = 1, stars = [];
+  let mx = 0, my = 0, pmx = 0, pmy = 0;
+
+  function build() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.width  = Math.floor(innerWidth  * DPR);
+    H = canvas.height = Math.floor(innerHeight * DPR);
+    canvas.style.width  = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+    const count = Math.min(320, Math.floor((innerWidth * innerHeight) / 7000));
+    stars = Array.from({ length: count }, () => {
+      const t = Math.random();
+      return {
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: (Math.random() * 1.1 + 0.25) * DPR,
+        p: Math.random() * Math.PI * 2,
+        s: 0.008 + Math.random() * 0.02,
+        v: (0.02 + Math.random() * 0.09) * DPR,
+        z: 0.2 + Math.random() * 0.8,
+        c: t > 0.92 ? '34,211,238' : t > 0.84 ? '124,92,255' : '255,255,255'
+      };
+    });
+  }
+
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+    const ox = pmx * 26 * DPR;
+    const oy = pmy * 26 * DPR;
+
+    for (const s of stars) {
+      s.p += s.s;
+      if (!reduce) {
+        s.y -= s.v;
+        if (s.y < -4) { s.y = H + 4; s.x = Math.random() * W; }
+      }
+      const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(s.p));
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(' + s.c + ',' + a.toFixed(3) + ')';
+      ctx.arc(s.x + ox * s.z, s.y + oy * s.z, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    pmx += (mx - pmx) * 0.04;
+    pmy += (my - pmy) * 0.04;
+    requestAnimationFrame(frame);
+  }
+
+  addEventListener('resize', build, { passive: true });
+  addEventListener('pointermove', (e) => {
+    mx = (e.clientX / innerWidth - 0.5) * 2;
+    my = (e.clientY / innerHeight - 0.5) * 2;
+  }, { passive: true });
+
+  build();
+  frame();
+
+  /* ---------- светящееся пятно за курсором ---------- */
+  const glow = document.getElementById('glow');
+  let gx = innerWidth / 2, gy = innerHeight / 2, tx = gx, ty = gy;
+  addEventListener('pointermove', (e) => { tx = e.clientX; ty = e.clientY; }, { passive: true });
+
+  (function follow() {
+    gx += (tx - gx) * 0.08;
+    gy += (ty - gy) * 0.08;
+    glow.style.transform = 'translate(' + gx + 'px,' + gy + 'px) translate(-50%,-50%)';
+    requestAnimationFrame(follow);
+  })();
+
+  /* ---------- шапка ---------- */
+  const header = document.getElementById('header');
+  const onScroll = () => header.classList.toggle('scrolled', scrollY > 20);
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  /* ---------- подсветка карточек под курсором ---------- */
+  document.querySelectorAll('.card').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    }, { passive: true });
+  });
+
+  /* ---------- появление при скролле ---------- */
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (en.isIntersecting) {
+        en.target.classList.add('in');
+        io.unobserve(en.target);
+      }
+    });
+  }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+
+  document.querySelectorAll('.reveal').forEach((el, i) => {
+    el.style.transitionDelay = (i % 6) * 60 + 'ms';
+    io.observe(el);
+  });
+})();
+</script>
+</body>
+</html>
